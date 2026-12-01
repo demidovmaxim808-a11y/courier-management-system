@@ -1,12 +1,20 @@
 {% extends "base.html" %}
-
-{% block title %}
-Курьеры - Система управления курьерами
-{% endblock %}
+{% block title %}Курьеры{% endblock %}
 
 {% block content %}
-<h1>Курьеры</h1>
-<p>Всего курьеров: {{ couriers|length }}</p>
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1>Курьеры</h1>
+    <a href="{% url 'courier:courier_create' %}" class="btn btn-success">+ Добавить курьера</a>
+</div>
+
+<!-- Поиск -->
+<form method="get" class="mb-4">
+    <div class="input-group">
+        <input type="text" name="q" class="form-control" placeholder="Поиск по имени или зоне..." value="{{ request.GET.q }}">
+        <button type="submit" class="btn btn-primary">Найти</button>
+    </div>
+</form>
+
 <div class="list-group">
     {% for courier in couriers %}
         {% include "courier/includes/courier_card.html" %}
@@ -14,4 +22,23 @@
         <p>Курьеры не найдены.</p>
     {% endfor %}
 </div>
+
+<!-- Пагинация -->
+{% if page_obj.has_other_pages %}
+<nav class="mt-4">
+    <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&q={{ request.GET.q }}">Назад</a></li>
+        {% endif %}
+        {% for num in page_obj.paginator.page_range %}
+        <li class="page-item {% if num == page_obj.number %}active{% endif %}">
+            <a class="page-link" href="?page={{ num }}&q={{ request.GET.q }}">{{ num }}</a>
+        </li>
+        {% endfor %}
+        {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&q={{ request.GET.q }}">Далее</a></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
 {% endblock %}

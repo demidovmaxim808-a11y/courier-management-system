@@ -2,12 +2,12 @@
 
 from django import forms
 from .models import Order
+from courier.models import Courier
 
 
 class OrderForm(forms.ModelForm):
     """Форма создания и редактирования заказа."""
 
-    # Явно задаем варианты для поля статуса, чтобы выпадающий список работал
     status = forms.ChoiceField(
         choices=[
             ('новый', 'Новый'),
@@ -30,10 +30,15 @@ class OrderForm(forms.ModelForm):
             'weight': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.1'}),
             'cost': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
             'date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
-            # 'status' мы убрали отсюда, так как описали его выше через ChoiceField
             'courier': forms.Select(attrs={'class': 'form-select'}),
             'user': forms.Select(attrs={'class': 'form-select'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # В выпадающем списке показываем только тех, у кого статус не "занят"
+        # (Если мы редактируем заказ, и курьер уже занят, его тоже не покажем, чтобы принудить выбрать другого)
+        self.fields['courier'].queryset = Courier.objects.exclude(status='занят')
 
     def clean_weight(self):
         weight = self.cleaned_data.get('weight')
@@ -53,12 +58,14 @@ class OrderForm(forms.ModelForm):
         date = cleaned_data.get('date')
         status = cleaned_data.get('status')
 
+        # Проверка: нет ли у этого курьера других активных заказов на эту дату
         if courier and date and status in ['новый', 'в пути']:
             conflicts = Order.objects.filter(
                 courier=courier,
                 date=date,
                 status__in=['новый', 'в пути']
             )
+            # Исключаем текущий редактируемый заказ
             if self.instance and self.instance.pk:
                 conflicts = conflicts.exclude(pk=self.instance.pk)
 

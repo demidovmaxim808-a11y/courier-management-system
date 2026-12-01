@@ -1,71 +1,49 @@
-"""View-функции приложения courier (Django ORM)."""
+"""CBV для приложения courier."""
 
+from django.views.generic import ListView, DetailView, CreateView, UpdateView
+from django.urls import reverse_lazy
 from django.db.models import Q
-from django.shortcuts import get_object_or_404, render, redirect
-from django.contrib import messages
 
 from courier.models import Courier
-from courier.forms import CourierForm  # <-- ДОБАВЛЕНО
+from courier.forms import CourierForm
+from homepage.mixins import DataMixin
 
 
-def couriers_list(request):
-    """Страница /couriers/: список курьеров."""
-    couriers = Courier.objects.all().order_by("name")
-    context = {"couriers": couriers}
-    return render(request, "courier/courier_list.html", context)
+class CourierListView(DataMixin, ListView):
+    model = Courier
+    template_name = 'courier/courier_list.html'
+    context_object_name = 'couriers'
+    title = 'Курьеры'
+
+    def get_queryset(self):
+        query = self.request.GET.get('q', '').strip()
+        queryset = Courier.objects.all().order_by('name')
+        if query:
+            queryset = queryset.filter(Q(name__icontains=query) | Q(zone__icontains=query))
+        return queryset
 
 
-def courier_detail(request, courier_id):
-    """Страница /couriers/<int:courier_id>/."""
-    courier = get_object_or_404(Courier, pk=courier_id)
-    context = {"courier": courier}
-    return render(request, "courier/courier_detail.html", context)
+class CourierDetailView(DataMixin, DetailView):
+    model = Courier
+    template_name = 'courier/courier_detail.html'
+    context_object_name = 'courier'
+    pk_url_kwarg = 'courier_id'
 
 
-def courier_search(request):
-    """Страница поиска курьеров (по имени или зоне)."""
-    query = request.GET.get("q", "").strip()
-    couriers = Courier.objects.none()
-
-    if query:
-        couriers = Courier.objects.filter(
-            Q(name__icontains=query) | Q(zone__icontains=query)
-        ).order_by("name")
-
-    context = {
-        "couriers": couriers,
-        "query": query,
-    }
-    return render(request, "courier/courier_search.html", context)
+class CourierCreateView(DataMixin, CreateView):
+    model = Courier
+    form_class = CourierForm
+    template_name = 'courier/courier_form.html'
+    success_url = reverse_lazy('courier:couriers')
+    title = 'Добавить курьера'
 
 
-# НОВОЕ: Создание курьера
-def courier_create(request):
-    """Создание нового курьера."""
-    if request.method == 'POST':
-        form = CourierForm(request.POST, request.FILES)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Курьер успешно добавлен!")
-            return redirect('courier:couriers')
-    else:
-        form = CourierForm()
-    
-    return render(request, 'courier/courier_form.html', {'form': form, 'title': 'Добавить курьера'})
+class CourierUpdateView(DataMixin, UpdateView):
+    model = Courier
+    form_class = CourierForm
+    template_name = 'courier/courier_form.html'
+    pk_url_kwarg = 'courier_id'
+    title = 'Редактировать курьера'
 
-
-# НОВОЕ: Редактирование курьера
-def courier_edit(request, courier_id):
-    """Редактирование курьера."""
-    courier = get_object_or_404(Courier, pk=courier_id)
-    
-    if request.method == 'POST':
-        form = CourierForm(request.POST, request.FILES, instance=courier)
-        if form.is_valid():
-            form.save()
-            messages.success(request, "Данные курьера обновлены!")
-            return redirect('courier:courier_detail', courier_id=courier.id)
-    else:
-        form = CourierForm(instance=courier)
-    
-    return render(request, 'courier/courier_form.html', {'form': form, 'title': 'Редактировать курьера'})
+    def get_success_url(self):
+        return reverse_lazy('courier:courier_detail', kwargs={'courier_id': self.object.pk})
